@@ -3,6 +3,8 @@ from gymnasium.wrappers import RecordVideo
 import csv
 import sys
 import utils
+import torch
+from agent import Agent
 
 def init_csv(filename):
     """Crée le fichier CSV et prépare les colonnes."""
@@ -51,6 +53,11 @@ if __name__ == "__main__":
         return episode_id % 50 == 0 
     env = RecordVideo(env, video_folder="videos", episode_trigger=quand_filmer)
 
+    agent = Agent(state_size=8, action_size=4)
+    epsilon = 1.0
+    epsilon_min = 0.01
+    epsilon_decay = 0.995
+
     for episode in range(1, max_ep + 1):
         obs, info = env.reset(seed=seed_val + episode)
         
@@ -58,18 +65,25 @@ if __name__ == "__main__":
         episode_length = 0
 
         while True:
-            action = env.action_space.sample()
-            obs, reward, terminated, truncated, info = env.step(action)
+            action = agent.act(obs, epsilon, env)
+            next_obs, reward, terminated, truncated, info = env.step(action)
+            agent.step(obs, action, reward, next_obs, terminated)
+            agent.learn()
+            obs = next_obs
             
             episode_reward += reward
             episode_length += 1
 
             if terminated or truncated:
                 reason = get_termination_reason(obs, reward, terminated, truncated)
-                
-                print(f"Épisode {episode} | Score: {episode_reward:.2f} | Durée: {episode_length} | Fin: {reason}")
+                print(f"Épisode {episode} | Score: {episode_reward:.2f} | Durée: {episode_length} | Epsilon: {epsilon:.2f} | Fin: {reason}")
                 
                 log_episode(fichier_log, episode, episode_reward, episode_length, reason)
                 break
+        epsilon = max(epsilon_min, epsilon * epsilon_decay)
 
     env.close()
+
+    print("\nEntraînement terminé ! Sauvegarde du cerveau de l'IA...")
+    torch.save(agent.qnetwork_local.state_dict(), f"modele_{env_name}_s{seed_val}.pth")
+    print("Sauvegarde réussie. La fusée est prête pour l'évaluation !")
