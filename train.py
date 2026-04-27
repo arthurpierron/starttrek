@@ -39,51 +39,62 @@ if __name__ == "__main__":
     
     yaml_path = sys.argv[1]
     config = utils.load_yaml_config(yaml_path)
-    
+   
     env_name = config['env']['name']
     seed_val = config['seeds']['env_seed']
     max_ep   = config['env']['max_episodes']
+    nom_algo = config['algo']['name']
 
-    fichier_log = f"logs_{env_name}_s{seed_val}.csv"
-    
+    fichier_log = f"logs_{nom_algo}_{env_name}_s{seed_val}.csv"
     init_csv(fichier_log)
     
-    env = gym.make("LunarLander-v3", render_mode="rgb_array")
+    env = gym.make(env_name, render_mode="rgb_array")
+    
+    dossier_videos = f"videos_{nom_algo}_s{seed_val}"
     def quand_filmer(episode_id):
         return episode_id % 50 == 0 
-    env = RecordVideo(env, video_folder="videos", episode_trigger=quand_filmer)
+    env = RecordVideo(env, video_folder=dossier_videos, episode_trigger=quand_filmer, disable_logger=True)
 
-    agent = Agent(state_size=8, action_size=4)
-    epsilon = 1.0
-    epsilon_min = 0.01
-    epsilon_decay = 0.995
+    if nom_algo == "neuronal":
+        agent = Agent(state_size=8, action_size=4)
+        epsilon = config['hypers']['epsilon_start']
+        epsilon_min = config['hypers']['epsilon_min']
+        epsilon_decay = config['hypers']['epsilon_decay']
+    else:
+        epsilon = 1.0
 
     for episode in range(1, max_ep + 1):
         obs, info = env.reset(seed=seed_val + episode)
-        
         episode_reward = 0
         episode_length = 0
 
         while True:
-            action = agent.act(obs, epsilon, env)
-            next_obs, reward, terminated, truncated, info = env.step(action)
-            agent.step(obs, action, reward, next_obs, terminated)
-            agent.learn()
-            obs = next_obs
+            if nom_algo == "Baseline_Random":
+                action = env.action_space.sample()
+            elif nom_algo == "neuronal":
+                action = agent.act(obs, epsilon, env)
             
+            next_obs, reward, terminated, truncated, info = env.step(action)
+            
+            if nom_algo == "neuronal":
+                agent.step(obs, action, reward, next_obs, terminated)
+                agent.learn()
+                
+            obs = next_obs
             episode_reward += reward
             episode_length += 1
 
             if terminated or truncated:
                 reason = get_termination_reason(obs, reward, terminated, truncated)
                 print(f"Épisode {episode} | Score: {episode_reward:.2f} | Durée: {episode_length} | Epsilon: {epsilon:.2f} | Fin: {reason}")
-                
                 log_episode(fichier_log, episode, episode_reward, episode_length, reason)
                 break
-        epsilon = max(epsilon_min, epsilon * epsilon_decay)
+
+        if nom_algo == "neuronal":
+            epsilon = max(epsilon_min, epsilon * epsilon_decay)
 
     env.close()
 
-    print("\nEntraînement terminé ! Sauvegarde du cerveau de l'IA...")
-    torch.save(agent.qnetwork_local.state_dict(), f"modele_{env_name}_s{seed_val}.pth")
-    print("Sauvegarde réussie. La fusée est prête pour l'évaluation !")
+    if nom_algo == "neuronal":
+        nom_modele = f"modele_{env_name}_s{seed_val}.pth"
+        torch.save(agent.qnetwork_local.state_dict(), nom_modele)
