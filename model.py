@@ -7,7 +7,7 @@ class QNetwork(nn.Module):
         """
         Initialise les couches du réseau de neurones.
         state_size: 8 (les infos du vaisseau)
-        action_size: 4 (les boutons de la manette)
+        action_size: 4 (les actions possibles)
         hidden_size: le nombre de neurones dans les couches cachées
         """
         super(QNetwork, self).__init__()
