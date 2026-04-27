@@ -1,3 +1,5 @@
+import csv
+
 def load_yaml_config(filepath):
     """
     Parse un fichier YAML simple sans utiliser de bibliothèque externe.
@@ -33,3 +35,29 @@ def load_yaml_config(filepath):
                     config[key] = value
                     
     return config
+
+def init_csv(filename):
+    """Crée le fichier CSV et prépare les colonnes."""
+    with open(filename, mode='w', newline='') as file:
+        writer = csv.writer(file)
+        writer.writerow(['Episode', 'Reward', 'Length', 'Termination_Reason'])
+
+def log_episode(filename, ep_num, reward, length, reason):
+    """Ajoute les statistiques de l'épisode à la fin du fichier."""
+    with open(filename, mode='a', newline='') as file:
+        writer = csv.writer(file)
+        writer.writerow([ep_num, reward, length, reason])
+
+def get_termination_reason(obs, final_reward, terminated, truncated):
+    """Analyse les données pour comprendre pourquoi le vaisseau s'est arrêté."""
+    if truncated:
+        if abs(obs[0]) >= 1.0:
+            return "Out-of-view"
+        return "Timeout"
+    
+    if terminated:
+        if final_reward <= -90:
+            return "Crash"
+        return "Sleep"
+    
+    return "Unknown"
