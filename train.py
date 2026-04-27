@@ -30,7 +30,14 @@ if __name__ == "__main__":
     env = RecordVideo(env, video_folder=dossier_videos, episode_trigger=quand_filmer, disable_logger=True)
 
     if nom_algo == "neuronal":
-        agent = Agent(state_size=8, action_size=4)
+        lr = config['hypers']['learning_rate']
+        buf_cap = config['hypers']['buffer_capacity']
+        b_size = config['hypers']['batch_size']
+        gamma = config['hypers']['gamma']
+        tau = config['hypers']['tau']
+        hid_size = config['hypers']['hidden_size']
+        agent = Agent(state_size=8, action_size=4, hidden_size=hid_size, learning_rate=lr, buffer_capacity=buf_cap,
+                      batch_size=b_size, gamma=gamma, tau=tau)
         epsilon = config['hypers']['epsilon_start']
         epsilon_min = config['hypers']['epsilon_min']
         epsilon_decay = config['hypers']['epsilon_decay']
