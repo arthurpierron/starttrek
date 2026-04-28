@@ -19,15 +19,21 @@ if __name__ == "__main__":
     
     num_eval_episodes = config['env']['max_episodes']
     env_seed = config['seeds']['env_seed']
+    nom_algo = config['algo']['name']
+    seed_val = config['seeds']['env_seed']
     
-    fichier_log = f"eval_results_{env_name}.csv"
+    fichier_log = f"outputs/logs/eval_{nom_algo}_{env_name}_s{seed_val}.csv"
     utils.init_csv(fichier_log)
     
     env = gym.make(env_name, render_mode="rgb_array")
     
-    env = RecordVideo(env, video_folder="eval_videos", episode_trigger=lambda x: True, disable_logger=True)
+    env = RecordVideo(env, video_folder=f"outputs/videos/Eval_{nom_algo}_s{seed_val}", episode_trigger=lambda x: True, disable_logger=True)
 
-    agent = Agent(state_size=8, action_size=4)
+    if nom_algo == "DQN":
+        hid_size = config['hypers']['hidden_size']
+        agent = Agent(state_size=8, action_size=4, hidden_size=hid_size)
+    else:
+        agent = Agent(state_size=8, action_size=4)
     agent.qnetwork_local.load_state_dict(torch.load(model_path))
     agent.qnetwork_local.eval()
 

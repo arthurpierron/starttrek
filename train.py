@@ -19,19 +19,19 @@ if __name__ == "__main__":
     max_ep   = config['env']['max_episodes']
     nom_algo = config['algo']['name']
 
-    fichier_log = f"logs_{nom_algo}_{env_name}_s{seed_val}.csv"
+    fichier_log = f"outputs/logs/train_{nom_algo}_{env_name}_s{seed_val}.csv"
     utils.init_csv(fichier_log)
     
     env = gym.make(env_name, render_mode="rgb_array")
     
-    dossier_videos = f"videos_{nom_algo}_s{seed_val}"
+    dossier_videos = f"outputs/videos/train_{nom_algo}_s{seed_val}"
     def quand_filmer(episode_id):
         return episode_id % 50 == 0 
     env = RecordVideo(env, video_folder=dossier_videos, episode_trigger=quand_filmer, disable_logger=True)
 
-    if nom_algo == "neuronal":
+    if nom_algo == "DQN":
         lr = config['hypers']['learning_rate']
-        buf_cap = config['hypers']['buffer_capacity']
+        buf_cap = config['hypers']['buffer_size']
         b_size = config['hypers']['batch_size']
         gamma = config['hypers']['gamma']
         tau = config['hypers']['tau']
@@ -52,12 +52,12 @@ if __name__ == "__main__":
         while True:
             if nom_algo == "Baseline_Random":
                 action = env.action_space.sample()
-            elif nom_algo == "neuronal":
+            elif nom_algo == "DQN":
                 action = agent.act(obs, epsilon, env)
             
             next_obs, reward, terminated, truncated, info = env.step(action)
             
-            if nom_algo == "neuronal":
+            if nom_algo == "DQN":
                 agent.step(obs, action, reward, next_obs, terminated)
                 agent.learn()
                 
@@ -71,11 +71,11 @@ if __name__ == "__main__":
                 utils.log_episode(fichier_log, episode, episode_reward, episode_length, reason)
                 break
 
-        if nom_algo == "neuronal":
+        if nom_algo == "DQN":
             epsilon = max(epsilon_min, epsilon * epsilon_decay)
 
     env.close()
 
-    if nom_algo == "neuronal":
-        nom_modele = f"modele_{env_name}_s{seed_val}.pth"
+    if nom_algo == "DQN":
+        nom_modele = f"models/modele_{env_name}_s{seed_val}.pth"
         torch.save(agent.qnetwork_local.state_dict(), nom_modele)

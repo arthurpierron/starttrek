@@ -1,7 +1,7 @@
 venv
 __pycache__
-videos
 test.yaml
 test2.yaml
 *.csv
 *.pth
+*.mp4

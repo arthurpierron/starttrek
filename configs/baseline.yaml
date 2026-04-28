@@ -1,0 +1,10 @@
+env:
+  name: "LunarLander-v3"
+  max_episodes: 100
+algo:
+  name: "Baseline_Random"
+
+hypers:
+
+seeds:
+  env_seed: 42
