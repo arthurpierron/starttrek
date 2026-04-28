@@ -10,7 +10,8 @@ from gymnasium.wrappers import RecordVideo
 import sys
 import utils
 import torch
-from agent import Agent
+from dqn_agent import DQNAgent
+from ppo_agent import PPOAgent
 
 if __name__ == "__main__":
     # Vérification des arguments en ligne de commande
@@ -49,21 +50,24 @@ if __name__ == "__main__":
     # ==========================================
     # 3. INITIALISATION DE L'AGENT
     # ==========================================
+    time_step = 0 # Compteur global pour PPO
+
     if nom_algo == "DQN":
-        lr = config['hypers']['learning_rate']
-        buf_cap = config['hypers']['buffer_size']
-        b_size = config['hypers']['batch_size']
-        gamma = config['hypers']['gamma']
-        tau = config['hypers']['tau']
-        hid_size = config['hypers']['hidden_size']
-        
-        agent = Agent(state_size=8, action_size=4, hidden_size=hid_size, learning_rate=lr, buffer_capacity=buf_cap,
-                      batch_size=b_size, gamma=gamma, tau=tau)
-                      
-        # Paramètres d'Epsilon
-        epsilon = config['hypers']['epsilon_start']
-        epsilon_min = config['hypers']['epsilon_min']
-        epsilon_decay = config['hypers']['epsilon_decay']
+        h = config['hypers_dqn']
+        agent = DQNAgent(state_size=8, action_size=4, hidden_size=h['hidden_size'],
+                        learning_rate=h['learning_rate'], buffer_capacity=h['buffer_capacity'],
+                        batch_size=h['batch_size'], gamma=h['gamma'], tau=h['tau'])
+        # parametres epsilon
+        epsilon = h['epsilon_start']
+        epsilon_min = h['epsilon_min']
+        epsilon_decay = h['epsilon_decay']
+    elif nom_algo == "PPO":
+        h = config['hypers_ppo']
+        agent = PPOAgent(state_size=8, action_size=4, hidden_size=h['hidden_size'],
+                        learning_rate=h['learning_rate'], gamma=h['gamma'], 
+                        clip_epsilon=h['clip_epsilon'])
+        update_timestep = h['update_timestep']
+        epsilon = 0.0 #
     else:
         # Pour la baseline, l'Epislon est totale et constante
         epsilon = 1.0
@@ -84,14 +88,21 @@ if __name__ == "__main__":
                 action = env.action_space.sample()
             elif nom_algo == "DQN":
                 action = agent.act(obs, epsilon, env)
-            
+            elif nom_algo == "PPO":
+                action = agent.act(obs, env)
+
             # --- Exécution de l'action ---
             next_obs, reward, terminated, truncated, info = env.step(action)
             
-            # --- Phase d'apprentissage (DQN uniquement) ---
+            # --- Phase d'apprentissage ---
             if nom_algo == "DQN":
                 agent.step(obs, action, reward, next_obs, terminated) # Sauvegarde en mémoire
                 agent.learn() # Mise à jour du réseau de neurones
+            elif nom_algo == "PPO":
+                agent.step(obs, action, reward, next_obs, terminated) # Sauvegarde en mémoire
+                if time_step % update_timestep == 0:
+                    agent.learn()
+
                 
             obs = next_obs
             episode_reward += reward
@@ -112,7 +123,8 @@ if __name__ == "__main__":
     # 5. NETTOYAGE ET SAUVEGARDE FINALE
     # ==========================================
     env.close()
-
+    nom_modele = f"models/modele_{nom_algo}_{env_name}_s{seed_val}.pth"
     if nom_algo == "DQN":
-        nom_modele = f"models/modele_{env_name}_s{seed_val}.pth"
         torch.save(agent.qnetwork_local.state_dict(), nom_modele)
+    elif nom_algo == "PPO" :
+        torch.save(agent.policy.state_dict(), nom_modele)
