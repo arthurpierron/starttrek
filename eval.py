@@ -4,7 +4,8 @@ import sys
 import torch
 import statistics
 import utils
-from agent import Agent
+from dqn_agent import DQNAgent
+from ppo_agent import PPOAgent
 
 if __name__ == "__main__":
     if len(sys.argv) < 3:
@@ -17,7 +18,7 @@ if __name__ == "__main__":
     config = utils.load_yaml_config(yaml_path)
     env_name = config['env']['name']
     
-    num_eval_episodes = config['env']['max_episodes']
+    num_eval_episodes = 100
     env_seed = config['seeds']['env_seed']
     nom_algo = config['algo']['name']
     seed_val = config['seeds']['env_seed']
@@ -30,12 +31,22 @@ if __name__ == "__main__":
     env = RecordVideo(env, video_folder=f"outputs/videos/Eval_{nom_algo}_s{seed_val}", episode_trigger=lambda x: True, disable_logger=True)
 
     if nom_algo == "DQN":
-        hid_size = config['hypers']['hidden_size']
-        agent = Agent(state_size=8, action_size=4, hidden_size=hid_size)
+        hid_size = config['hypers_dqn']['hidden_size']
+        agent = DQNAgent(state_size=8, action_size=4, hidden_size=hid_size)
+        agent.qnetwork_local.load_state_dict(torch.load(model_path))
+        agent.qnetwork_local.eval()
+        
+    elif nom_algo == "PPO":
+        hid_size = config['hypers_ppo']['hidden_size']
+        agent = PPOAgent(state_size=8, action_size=4, hidden_size=hid_size)
+        agent.policy.load_state_dict(torch.load(model_path))
+        agent.policy.eval()
+        agent.policy_old.load_state_dict(agent.policy.state_dict())
+        agent.policy_old.eval()
+        
     else:
-        agent = Agent(state_size=8, action_size=4)
-    agent.qnetwork_local.load_state_dict(torch.load(model_path))
-    agent.qnetwork_local.eval()
+        print("Erreur : Algorithme inconnu pour l'évaluation.")
+        sys.exit(1)
 
     all_rewards = []
     print(f"Lancement de l'évaluation du modèle : {model_path}")
@@ -47,7 +58,12 @@ if __name__ == "__main__":
 
         while True:
             with torch.no_grad():
-                action = agent.act(obs, epsilon=0.0, env=env)
+                if nom_algo == "DQN":
+                    action = agent.act(obs, epsilon=0.0, env=env)
+                elif nom_algo == "PPO":
+                    state_tensor = torch.FloatTensor(obs).unsqueeze(0)
+                    action_probs = agent.policy.actor(state_tensor)
+                    action = torch.argmax(action_probs).item()
             
             obs, reward, terminated, truncated, info = env.step(action)
             episode_reward += reward
@@ -62,11 +78,15 @@ if __name__ == "__main__":
                 break
 
     env.close()
+    if len(all_rewards) > 1:
+        mean_score = statistics.mean(all_rewards)
+        std_score = statistics.stdev(all_rewards)
+        variance = statistics.variance(all_rewards)
+    else:
+        mean_score = all_rewards[0]
+        std_score = 0.0
+        variance = 0.0
 
-    mean_score = statistics.mean(all_rewards)
-    std_score = statistics.stdev(all_rewards)
-    variance = statistics.variance(all_rewards)
-    
     print("\n" + "="*30)
     print("BILAN DE L'ÉVALUATION")
     print(f"Moyenne des scores : {mean_score:.2f}")

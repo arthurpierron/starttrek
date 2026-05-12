@@ -1,4 +1,6 @@
 import csv
+import datetime as datetime
+import os as os
 
 def load_yaml_config(filepath):
     """
@@ -85,3 +87,67 @@ def get_termination_reason(obs, final_reward, terminated, truncated):
         return "Sleep"
     
     return "Unknown"
+
+def log_experiment_summary(config, csv_episodes_path, model_path):
+    """
+    Lit le fichier CSV de l'entraînement sans utiliser pandas,
+    calcule le score moyen des 100 derniers épisodes,
+    et enregistre le résumé dans un registre global.
+    """
+    master_log = "outputs/master_experiments_log.csv"
+    os.makedirs("outputs", exist_ok=True)
+    file_exists = os.path.isfile(master_log)
+
+    # 1. Calcul du score final avec le module csv de base
+    final_mean_score = 0.0
+    try:
+        with open(csv_episodes_path, 'r', encoding='utf-8') as f:
+            reader = csv.reader(f)
+            header = next(reader) # On passe la première ligne (les titres)
+            
+            # On cherche la colonne "Reward" (généralement l'index 1)
+            reward_idx = 1
+            if 'Reward' in header:
+                reward_idx = header.index('Reward')
+            
+            # On récupère tous les scores
+            rewards = []
+            for row in reader:
+                if len(row) > reward_idx:
+                    try:
+                        rewards.append(float(row[reward_idx]))
+                    except ValueError:
+                        pass
+            last_100 = rewards[-100:] if len(rewards) > 0 else []
+            if last_100:
+                final_mean_score = sum(last_100) / len(last_100)
+    except Exception as e:
+        final_mean_score = 0.0
+
+    # 2. Extraction des informations du test
+    nom_algo = config['algo']['name'].upper()
+    seed = config['seeds']['env_seed']
+    date_time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    # Résumé des hyperparamètres clés
+    if nom_algo == "DQN":
+        h = config['hypers_dqn']
+        hypers = f"lr={h['learning_rate']} | batch={h['batch_size']} | gamma={h['gamma']}"
+    elif nom_algo == "PPO":
+        h = config['hypers_ppo']
+        hypers = f"lr={h['learning_rate']} | batch={h['batch_size']} | clip={h['clip_epsilon']} | update={h['update_timestep']}"
+    else:
+        hypers = "N/A"
+
+    # 3. Écriture dans le registre maître
+    with open(master_log, mode='a', newline='', encoding='utf-8') as f:
+        writer = csv.writer(f)
+        if not file_exists:
+            # Si le fichier n'existe pas encore, on crée les en-têtes
+            writer.writerow(["Date", "Algorithm", "Seed", "Hyperparameters", "Mean_Score_Last_100", "Model_Path"])
+        
+        # Ajout de la nouvelle ligne de test
+        writer.writerow([date_time, nom_algo, seed, hypers, f"{final_mean_score:.2f}", model_path])
+        
+    print(f"\nRésumé de l'expérience ajouté au registre : {master_log}")
+    print(f"   Score final moyen (100 derniers ep) : {final_mean_score:.2f}")

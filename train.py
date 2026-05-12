@@ -9,9 +9,18 @@ import gymnasium as gym
 from gymnasium.wrappers import RecordVideo
 import sys
 import utils
+from agent_factory import create_agent
+
+import random
+import numpy as np
 import torch
-from dqn_agent import DQNAgent
-from ppo_agent import PPOAgent
+
+def set_global_seeds(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
 
 if __name__ == "__main__":
     # Vérification des arguments en ligne de commande
@@ -30,6 +39,7 @@ if __name__ == "__main__":
     max_ep   = config['env']['max_episodes']
     nom_algo = config['algo']['name']
 
+    set_global_seeds(seed_val)
     # Initialisation de l'historique (CSV)
     fichier_log = f"outputs/logs/train_{nom_algo}_{env_name}_s{seed_val}.csv"
     utils.init_csv(fichier_log)
@@ -38,6 +48,7 @@ if __name__ == "__main__":
     # 2. PRÉPARATION DE L'ENVIRONNEMENT ET VIDÉOS
     # ==========================================
     env = gym.make(env_name, render_mode="rgb_array")
+    env.action_space.seed(seed_val)
     
     dossier_videos = f"outputs/videos/train_{nom_algo}_s{seed_val}"
     
@@ -48,29 +59,25 @@ if __name__ == "__main__":
     env = RecordVideo(env, video_folder=dossier_videos, episode_trigger=quand_filmer, disable_logger=True)
 
     # ==========================================
-    # 3. INITIALISATION DE L'AGENT
+    # 3. INITIALISATION DE L'AGENT VIA LA FACTORY
     # ==========================================
-    time_step = 0 # Compteur global pour PPO
+    # Toute la logique complexe (if DQN, if PPO) est maintenant cachée dans la Factory
+    agent = create_agent(config)
 
+    # Variables par défaut (qui s'adapteront selon l'algorithme)
+    epsilon = 0.0
+    epsilon_min = 0.0
+    epsilon_decay = 1.0
+    update_timestep = 2000
+    
     if nom_algo == "DQN":
-        h = config['hypers_dqn']
-        agent = DQNAgent(state_size=8, action_size=4, hidden_size=h['hidden_size'],
-                        learning_rate=h['learning_rate'], buffer_capacity=h['buffer_capacity'],
-                        batch_size=h['batch_size'], gamma=h['gamma'], tau=h['tau'])
-        # parametres epsilon
-        epsilon = h['epsilon_start']
-        epsilon_min = h['epsilon_min']
-        epsilon_decay = h['epsilon_decay']
+        epsilon = config['hypers_dqn']['epsilon_start']
+        epsilon_min = config['hypers_dqn']['epsilon_min']
+        epsilon_decay = config['hypers_dqn']['epsilon_decay']
     elif nom_algo == "PPO":
-        h = config['hypers_ppo']
-        agent = PPOAgent(state_size=8, action_size=4, hidden_size=h['hidden_size'],
-                        learning_rate=h['learning_rate'], gamma=h['gamma'], 
-                        clip_epsilon=h['clip_epsilon'])
-        update_timestep = h['update_timestep']
-        epsilon = 0.0 #
-    else:
-        # Pour la baseline, l'Epislon est totale et constante
-        epsilon = 1.0
+        update_timestep = config['hypers_ppo']['update_timestep']
+
+    time_step = 0
 
     # ==========================================
     # 4. BOUCLE D'ENTRAÎNEMENT PRINCIPALE
@@ -81,41 +88,45 @@ if __name__ == "__main__":
         obs, info = env.reset(seed=seed_val + episode)
         episode_reward = 0
         episode_length = 0
-
+        episode_losses = []
         while True:
-            # --- Prise de décision ---
-            if nom_algo == "Baseline_Random":
-                action = env.action_space.sample()
-            elif nom_algo == "DQN":
-                action = agent.act(obs, epsilon, env)
-            elif nom_algo == "PPO":
-                action = agent.act(obs, env)
-
-            # --- Exécution de l'action ---
+            time_step += 1
+            action = agent.act(obs, env=env, epsilon=epsilon)
             next_obs, reward, terminated, truncated, info = env.step(action)
-            
-            # --- Phase d'apprentissage ---
-            if nom_algo == "DQN":
-                agent.step(obs, action, reward, next_obs, terminated) # Sauvegarde en mémoire
-                agent.learn() # Mise à jour du réseau de neurones
-            elif nom_algo == "PPO":
-                agent.step(obs, action, reward, next_obs, terminated) # Sauvegarde en mémoire
-                if time_step % update_timestep == 0:
-                    agent.learn()
 
+            agent.step(obs, action, reward, next_obs, terminated or truncated)
+
+            loss_val = None
+            if nom_algo == "PPO":
+                if time_step % update_timestep == 0:
+                    loss_val = agent.learn()
+            elif nom_algo == "DQN":
+                loss_val = agent.learn()
+            elif nom_algo == "BASELINE_RANDOM":
+                pass
+            else:
+                raise ValueError(f"Algorithme inconnu : {nom_algo}")
+
+
+            if loss_val is not None:
+                episode_losses.append(loss_val)
                 
             obs = next_obs
             episode_reward += reward
             episode_length += 1
 
-            # --- Fin de l'épisode ---
             if terminated or truncated:
                 reason = utils.get_termination_reason(obs, reward, terminated, truncated)
-                print(f"Épisode {episode} | Score: {episode_reward:.2f} | Durée: {episode_length} | Epsilon: {epsilon:.2f} | Fin: {reason}")
-                utils.log_episode(fichier_log, episode, episode_reward, episode_length, reason)
+                
+                avg_loss = sum(episode_losses) / len(episode_losses) if len(episode_losses) > 0 else 0.0
+                
+                print(f"Épisode {episode} | Score: {episode_reward:.2f} | Durée: {episode_length} | Epsilon: {epsilon:.2f} | Loss: {avg_loss:.4f} | Fin: {reason}")
+                
+                try:
+                    utils.log_episode(fichier_log, episode, episode_reward, episode_length, reason, epsilon, avg_loss)
+                except TypeError:
+                    utils.log_episode(fichier_log, episode, episode_reward, episode_length, reason)
                 break
-
-        # Mise à jour de l'epsilon à la fin de chaque épisode complet
         if nom_algo == "DQN":
             epsilon = max(epsilon_min, epsilon * epsilon_decay)
 
@@ -124,7 +135,5 @@ if __name__ == "__main__":
     # ==========================================
     env.close()
     nom_modele = f"models/modele_{nom_algo}_{env_name}_s{seed_val}.pth"
-    if nom_algo == "DQN":
-        torch.save(agent.qnetwork_local.state_dict(), nom_modele)
-    elif nom_algo == "PPO" :
-        torch.save(agent.policy.state_dict(), nom_modele)
+    utils.log_experiment_summary(config, fichier_log, nom_modele)
+    agent.save(nom_modele)
