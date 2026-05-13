@@ -1,0 +1,150 @@
+import os
+import csv
+import math
+import matplotlib.pyplot as plt
+
+def calculate_moving_average(data, window_size):
+    """Calcule une moyenne glissante simple en pur Python."""
+    moving_averages = []
+    for i in range(len(data)):
+        start_idx = max(0, i - window_size + 1)
+        window_data = data[start_idx:i+1]
+        moving_averages.append(sum(window_data) / len(window_data))
+    return moving_averages
+
+def add_learning_curve_to_axis(ax, algo_name, env_name="LunarLander-v3", window=50):
+    """Génère la courbe d'apprentissage sur la partie GAUCHE du tableau de bord."""
+    seeds = [0, 1, 2, 3, 4]
+    all_rewards = []
+    
+    for s in seeds:
+        file_path = f"outputs/logs/train_{algo_name}_{env_name}_s{s}.csv"
+        if not os.path.exists(file_path):
+            continue
+            
+        rewards = []
+        with open(file_path, 'r', encoding='utf-8') as f:
+            reader = csv.reader(f)
+            header = next(reader)
+            reward_idx = 1
+            if 'Reward' in header:
+                reward_idx = header.index('Reward')
+                
+            for row in reader:
+                if len(row) > reward_idx:
+                    try:
+                        rewards.append(float(row[reward_idx]))
+                    except ValueError:
+                        pass
+        
+        smoothed = calculate_moving_average(rewards, window)
+        all_rewards.append(smoothed)
+
+    if not all_rewards:
+        ax.text(0.5, 0.5, f"Aucune donnée pour {algo_name}", ha='center', va='center')
+        return
+
+    min_length = min(len(r) for r in all_rewards)
+    episodes = list(range(min_length))
+    
+    mean_rewards = []
+    ci_95_upper = []
+    ci_95_lower = []
+
+    for i in range(min_length):
+        values_at_step_i = [seed_data[i] for seed_data in all_rewards]
+        step_mean = sum(values_at_step_i) / len(values_at_step_i)
+        mean_rewards.append(step_mean)
+        
+        variance = sum((x - step_mean) ** 2 for x in values_at_step_i) / len(values_at_step_i)
+        std_dev = math.sqrt(variance)
+        
+        ci = 1.96 * (std_dev / math.sqrt(len(seeds)))
+        ci_95_upper.append(step_mean + ci)
+        ci_95_lower.append(step_mean - ci)
+
+    ax.plot(episodes, mean_rewards, label=f'Moyenne', color='#1f77b4', linewidth=2)
+    ax.fill_between(episodes, ci_95_lower, ci_95_upper, color='#1f77b4', alpha=0.2, label='Confiance (95%)')
+    ax.axhline(y=200, color='red', linestyle='--', linewidth=1.5, label='Succès (200)')
+
+    ax.set_title(f"Apprentissage {algo_name} ({len(all_rewards)} seeds)", fontsize=13, pad=10)
+    ax.set_xlabel("Épisodes", fontsize=11)
+    ax.set_ylabel(f"Score (Lissé sur {window})", fontsize=11)
+    ax.legend(loc='lower right', fontsize=9)
+    ax.grid(True, linestyle=':', alpha=0.7)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+def add_ablation_study_to_axis(ax):
+    """Génère le diagramme en bâtons sur la partie DROITE du tableau de bord."""
+    log_file = "outputs/master_experiments_log.csv"
+    
+    if not os.path.exists(log_file):
+        ax.text(0.5, 0.5, "Fichier master_experiments_log.csv introuvable", ha='center', va='center')
+        return
+
+    configs_scores = {}
+    with open(log_file, 'r', encoding='utf-8') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            algo = row.get("Algorithm", "Unknown")
+            hypers = row.get("Hyperparameters", "N/A")
+            score_str = row.get("Mean_Score_Last_100", "0")
+
+            try:
+                score = float(score_str)
+            except ValueError:
+                continue
+
+            clean_hypers = hypers.replace(" | ", "\n")
+            label = f"{algo}\n{clean_hypers}"
+
+            if label not in configs_scores:
+                configs_scores[label] = []
+            configs_scores[label].append(score)
+
+    if not configs_scores:
+        ax.text(0.5, 0.5, "Aucune donnée dans le CSV", ha='center', va='center')
+        return
+
+    labels = []
+    means = []
+    for label, scores in configs_scores.items():
+        labels.append(label)
+        means.append(sum(scores) / len(scores))
+
+    colors = ['#4CAF50' if score >= 200 else '#FF9800' if score > 0 else '#F44336' for score in means]
+    
+    bars = ax.bar(labels, means, color=colors, edgecolor='black', alpha=0.8)
+    ax.axhline(y=200, color='red', linestyle='--', linewidth=2, label='Succès (200)')
+    ax.axhline(y=0, color='black', linewidth=1)
+
+    for bar in bars:
+        yval = bar.get_height()
+        offset = 5 if yval >= 0 else -15
+        ax.text(bar.get_x() + bar.get_width()/2, yval + offset, 
+                 f"{yval:.1f}", ha='center', va='bottom', fontweight='bold', fontsize=9)
+
+    ax.set_title("Ablation Study : Impact des Paramètres", fontsize=13, pad=10)
+    ax.set_ylabel("Score Moyen Final", fontsize=11)
+    ax.tick_params(axis='x', labelsize=8)
+    ax.legend(loc='upper left', fontsize=9)
+    ax.grid(axis='y', linestyle=':', alpha=0.7)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+def generate_full_dashboard():
+    """Crée la fenêtre globale et orchestre les deux graphiques."""
+    
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 6))
+    add_learning_curve_to_axis(ax1, algo_name="PPO")
+    add_ablation_study_to_axis(ax2)
+    plt.tight_layout()
+    os.makedirs("outputs/plots", exist_ok=True)
+    output_img = "outputs/plots/final_defense_dashboard.png"
+    plt.savefig(output_img, dpi=300)
+    
+    print(f" Tableau de bord sauvegardé sous : {output_img}")
+
+if __name__ == "__main__":
+    generate_full_dashboard()
