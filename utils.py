@@ -4,7 +4,7 @@ import os as os
 
 def load_yaml_config(filepath):
     """
-    Parse un fichier YAML simple sans utiliser de bibliothèque externe.
+    Parse un fichier YAML simple.
     Convertit la structure hiérarchique en un dictionnaire Python classique.
     
     Args:
@@ -15,27 +15,22 @@ def load_yaml_config(filepath):
     config = {}
     current_section = None
 
-    with open(filepath, 'r') as file:
+    with open(filepath, 'r', encoding='utf-8') as file:
         for line in file:
             # 1. NETTOYAGE DE LA LIGNE
-            # On coupe la ligne au premier '#' pour ignorer les commentaires
             line = line.split('#')[0]
-            
-            # Si la ligne est vide (ou ne contenait qu'un commentaire), on passe
+
             if not line.strip():
                 continue
                 
             # 2. ANALYSE DE LA STRUCTURE (Hiérarchie YAML)
-            # L'indentation (les espaces au début) définit si c'est un parent ou un enfant
             indent_level = len(line) - len(line.lstrip())
             clean_line = line.strip()
             
-            # Cas A : C'est une section principale (ex: "hypers:" ou "env:")
             if clean_line.endswith(':') and indent_level == 0:
-                current_section = clean_line[:-1] # On enlève les deux-points
-                config[current_section] = {}      # On prépare le sous-dictionnaire
+                current_section = clean_line[:-1]
+                config[current_section] = {}
                 
-            # Cas B : C'est une ligne avec une valeur (ex: "learning_rate: 0.001")
             elif ':' in clean_line:
                 key, value = clean_line.split(':', 1)
                 key = key.strip()
@@ -47,17 +42,14 @@ def load_yaml_config(filepath):
                     value = int(value)
                 else:
                     try:
-                        # Essaie de le convertir en nombre à virgule
                         value = float(value)
                     except ValueError:
-                        # Si ça échoue, c'est du texte pur. On enlève les guillemets.
                         value = value.strip("'\"")
                         
                 # 4. RANGEMENT EN MÉMOIRE
                 # Si on est dans une section (ex: hypers), on range dans le sous-dictionnaire
                 if current_section and indent_level > 0:
                     config[current_section][key] = value
-                # Sinon, on range à la racine principale
                 else:
                     config[key] = value
     return config
@@ -103,14 +95,12 @@ def log_experiment_summary(config, csv_episodes_path, model_path):
     try:
         with open(csv_episodes_path, 'r', encoding='utf-8') as f:
             reader = csv.reader(f)
-            header = next(reader) # On passe la première ligne (les titres)
+            header = next(reader)
             
-            # On cherche la colonne "Reward" (généralement l'index 1)
             reward_idx = 1
             if 'Reward' in header:
                 reward_idx = header.index('Reward')
             
-            # On récupère tous les scores
             rewards = []
             for row in reader:
                 if len(row) > reward_idx:
@@ -143,10 +133,8 @@ def log_experiment_summary(config, csv_episodes_path, model_path):
     with open(master_log, mode='a', newline='', encoding='utf-8') as f:
         writer = csv.writer(f)
         if not file_exists:
-            # Si le fichier n'existe pas encore, on crée les en-têtes
             writer.writerow(["Date", "Algorithm", "Seed", "Hyperparameters", "Mean_Score_Last_100", "Model_Path"])
         
-        # Ajout de la nouvelle ligne de test
         writer.writerow([date_time, nom_algo, seed, hypers, f"{final_mean_score:.2f}", model_path])
         
     print(f"\nRésumé de l'expérience ajouté au registre : {master_log}")

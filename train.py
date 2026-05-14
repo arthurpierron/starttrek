@@ -61,10 +61,8 @@ if __name__ == "__main__":
     # ==========================================
     # 3. INITIALISATION DE L'AGENT VIA LA FACTORY
     # ==========================================
-    # Toute la logique complexe (if DQN, if PPO) est maintenant cachée dans la Factory
     agent = create_agent(config)
 
-    # Variables par défaut (qui s'adapteront selon l'algorithme)
     epsilon = 0.0
     epsilon_min = 0.0
     epsilon_decay = 1.0
@@ -77,14 +75,17 @@ if __name__ == "__main__":
     elif nom_algo == "PPO":
         update_timestep = config['hypers_ppo']['update_timestep']
 
+    nom_modele = f"models/modele_{nom_algo}_{env_name}_s{seed_val}.pth"
+
+    scores_window = []
+    meilleur_score_moyen = -float('inf')
     time_step = 0
 
     # ==========================================
     # 4. BOUCLE D'ENTRAÎNEMENT PRINCIPALE
     # ==========================================
     for episode in range(1, max_ep + 1):
-        # On ajoute l'épisode à la seed pour diversifier le point de départ à chaque vol,
-        # tout en restant 100% reproductible d'un run à l'autre.
+        # On ajoute l'épisode à la seed pour diversifier le point de départ à chaque vol
         obs, info = env.reset(seed=seed_val + episode)
         episode_reward = 0
         episode_length = 0

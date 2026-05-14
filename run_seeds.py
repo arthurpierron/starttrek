@@ -43,10 +43,8 @@ def run_multiple_seeds(yaml_path, seeds_to_test):
             
             print(f"Lancement de : python3 train.py {yaml_path}")
             
-            # subprocess.run met le script actuel en pause jusqu'à ce que train.py finisse
-            result = subprocess.run(["python3", "train.py", yaml_path])
+            result = subprocess.run([sys.executable, "train.py", yaml_path])
             
-            # Vérification des erreurs
             if result.returncode != 0:
                 print(f" Erreur lors de l'entraînement avec la seed {seed}.")
                 break
@@ -54,7 +52,6 @@ def run_multiple_seeds(yaml_path, seeds_to_test):
                 print(f" Entraînement avec la seed {seed} terminé avec succès.")
                 
     finally:
-        # 3. Restauration du fichier YAML original (même s'il y a eu un crash)
         with open(yaml_path, 'w') as file:
             file.write(original_config)
         print("\n" + "="*50)

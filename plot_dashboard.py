@@ -13,7 +13,7 @@ def calculate_moving_average(data, window_size):
     return moving_averages
 
 def add_learning_curve_to_axis(ax, algo_name, env_name="LunarLander-v3", window=50):
-    """Génère la courbe d'apprentissage sur la partie GAUCHE du tableau de bord."""
+    """Génère la courbe d'apprentissage (Partie GAUCHE)."""
     seeds = [0, 1, 2, 3, 4]
     all_rewards = []
     
@@ -76,7 +76,7 @@ def add_learning_curve_to_axis(ax, algo_name, env_name="LunarLander-v3", window=
     ax.spines['right'].set_visible(False)
 
 def add_ablation_study_to_axis(ax):
-    """Génère le diagramme en bâtons sur la partie DROITE du tableau de bord."""
+    """Génère le diagramme en bâtons (Partie CENTRALE)."""
     log_file = "outputs/master_experiments_log.csv"
     
     if not os.path.exists(log_file):
@@ -128,17 +128,72 @@ def add_ablation_study_to_axis(ax):
     ax.set_title("Ablation Study : Impact des Paramètres", fontsize=13, pad=10)
     ax.set_ylabel("Score Moyen Final", fontsize=11)
     ax.tick_params(axis='x', labelsize=8)
-    ax.legend(loc='upper left', fontsize=9)
+    ax.grid(axis='y', linestyle=':', alpha=0.7)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+def add_distribution_to_axis(ax, algo_name, env_name="LunarLander-v3"):
+    """Génère un Boxplot pour la variance et la distribution (Partie DROITE)."""
+    seeds = [0, 1, 2, 3, 4]
+    final_scores_per_seed = []
+    labels = []
+
+    for s in seeds:
+        file_path = f"outputs/logs/train_{algo_name}_{env_name}_s{s}.csv"
+        if not os.path.exists(file_path):
+            continue
+
+        rewards = []
+        with open(file_path, 'r', encoding='utf-8') as f:
+            reader = csv.reader(f)
+            header = next(reader)
+            reward_idx = 1
+            if 'Reward' in header:
+                reward_idx = header.index('Reward')
+
+            for row in reader:
+                if len(row) > reward_idx:
+                    try:
+                        rewards.append(float(row[reward_idx]))
+                    except ValueError:
+                        pass
+
+        if len(rewards) >= 100:
+            final_scores_per_seed.append(rewards[-100:])
+            labels.append(f"Seed {s}")
+        elif rewards:
+            final_scores_per_seed.append(rewards)
+            labels.append(f"Seed {s}")
+
+    if not final_scores_per_seed:
+        ax.text(0.5, 0.5, f"Aucune donnée pour {algo_name}", ha='center', va='center')
+        return
+
+    bplot = ax.boxplot(final_scores_per_seed, labels=labels, patch_artist=True)
+
+    colors = ['#FF9999', '#66B2FF', '#99FF99', '#FFCC99', '#D199FF']
+    for patch, color in zip(bplot['boxes'], colors):
+        patch.set_facecolor(color)
+        patch.set_alpha(0.7)
+
+    # Ligne des 200 points
+    ax.axhline(y=200, color='red', linestyle='--', linewidth=1.5, label='Succès (200)')
+
+    ax.set_title(f"Distribution des scores finaux ({algo_name})", fontsize=13, pad=10)
+    ax.set_ylabel("Scores (100 derniers épisodes)", fontsize=11)
     ax.grid(axis='y', linestyle=':', alpha=0.7)
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
 
 def generate_full_dashboard():
-    """Crée la fenêtre globale et orchestre les deux graphiques."""
+    """Crée la fenêtre globale et orchestre les TROIS graphiques."""
     
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 6))
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(20, 6))
+    
     add_learning_curve_to_axis(ax1, algo_name="PPO")
     add_ablation_study_to_axis(ax2)
+    add_distribution_to_axis(ax3, algo_name="PPO")
+    
     plt.tight_layout()
     os.makedirs("outputs/plots", exist_ok=True)
     output_img = "outputs/plots/final_defense_dashboard.png"
