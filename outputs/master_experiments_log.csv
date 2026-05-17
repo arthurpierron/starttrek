@@ -83,3 +83,4 @@ Date,Algorithm,Seed,Hyperparameters,Mean_Score_Last_100,Model_Path
 2026-05-17 15:50:47,PPO,2,lr=0.00015 | batch=128 | clip=0.15 | update=2000,269.80,models/modele_PPO_LunarLander-v3_s2.pth
 2026-05-17 16:00:17,PPO,3,lr=0.00015 | batch=128 | clip=0.15 | update=2000,247.42,models/modele_PPO_LunarLander-v3_s3.pth
 2026-05-17 16:21:02,PPO,4,lr=0.00015 | batch=128 | clip=0.15 | update=2000,218.36,models/modele_PPO_LunarLander-v3_s4.pth
+2026-05-17 21:30:29,DQN,4,lr=0.00025 | batch=128 | gamma=0.99,227.46,models/modele_DQN_LunarLander-v3_s4.pth
