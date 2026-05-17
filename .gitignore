@@ -2,8 +2,6 @@ venv
 __pycache__
 test.yaml
 test2.yaml
-outputs/logs/*.csv
-*.pth
 *.mp4
 info_def
 .png
