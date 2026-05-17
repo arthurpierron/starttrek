@@ -15,10 +15,10 @@ else:
 if len(sys.argv) > 2:
     CONFIG_PATH = sys.argv[2]
 else:
-    CONFIG_PATH = r".\configs\test.yaml"
+    CONFIG_PATH = r"configs/test.yaml"
     print(f" Aucun fichier de config spécifié. Utilisation de {CONFIG_PATH} par défaut.")
 
-MODEL_TEMPLATE = fr".\models\modele_{ALGO}_LunarLander-v3_s{{}}.pth"
+MODEL_TEMPLATE = fr"models/modele_{ALGO}_LunarLander-v3_s{{}}.pth"
 
 print(f" Algorithme : {ALGO}")
 print(f" Fichier de configuration : {CONFIG_PATH}")
