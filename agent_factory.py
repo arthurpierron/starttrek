@@ -1,6 +1,6 @@
-from dqn_agent import DQNAgent
-from ppo_agent import PPOAgent  
-from random_agent import RandomAgent
+from agents.dqn_agent import DQNAgent
+from agents.ppo_agent import PPOAgent  
+from agents.random_agent import RandomAgent
 
 def create_agent(config):
     nom_algo = config['algo']['name'].upper()

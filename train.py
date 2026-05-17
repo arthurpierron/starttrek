@@ -8,7 +8,7 @@ pour garantir la reproductibilité.
 import gymnasium as gym
 from gymnasium.wrappers import RecordVideo
 import sys
-import utils
+import utils.utils as utils
 from agent_factory import create_agent
 
 import random

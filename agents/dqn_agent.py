@@ -1,8 +1,8 @@
-from base_agent import BaseAgent
+from agents.base_agent import BaseAgent
 import torch
 import torch.optim as optim
 import random
-from buffer import ReplayBuffer
+from agents.buffer import ReplayBuffer
 import torch.nn as nn
 import torch.nn.functional as F
 

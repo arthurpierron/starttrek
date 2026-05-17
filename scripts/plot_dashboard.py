@@ -4,7 +4,7 @@ import math
 import matplotlib.pyplot as plt
 
 def calculate_moving_average(data, window_size):
-    """Calcule une moyenne glissante simple en pur Python."""
+    """Calcule d'une moyenne glissante."""
     moving_averages = []
     for i in range(len(data)):
         start_idx = max(0, i - window_size + 1)
@@ -13,7 +13,7 @@ def calculate_moving_average(data, window_size):
     return moving_averages
 
 def add_learning_curve_to_axis(ax, algo_name, env_name="LunarLander-v3", window=50):
-    """Génère la courbe d'apprentissage (Partie GAUCHE)."""
+    """Génère la courbe d'apprentissage à gauche."""
     seeds = [0, 1, 2, 3, 4]
     all_rewards = []
     
@@ -76,7 +76,7 @@ def add_learning_curve_to_axis(ax, algo_name, env_name="LunarLander-v3", window=
     ax.spines['right'].set_visible(False)
 
 def add_ablation_study_to_axis(ax):
-    """Génère le diagramme en bâtons (Partie CENTRALE)."""
+    """Génère le diagramme en bâtons du milieu"""
     log_file = "outputs/master_experiments_log.csv"
     
     if not os.path.exists(log_file):
@@ -133,7 +133,7 @@ def add_ablation_study_to_axis(ax):
     ax.spines['right'].set_visible(False)
 
 def add_distribution_to_axis(ax, algo_name, env_name="LunarLander-v3"):
-    """Génère un Boxplot pour la variance et la distribution (Partie DROITE)."""
+    """Génère un Boxplot pour la variance et la distribution à droite."""
     seeds = [0, 1, 2, 3, 4]
     final_scores_per_seed = []
     labels = []
@@ -176,7 +176,6 @@ def add_distribution_to_axis(ax, algo_name, env_name="LunarLander-v3"):
         patch.set_facecolor(color)
         patch.set_alpha(0.7)
 
-    # Ligne des 200 points
     ax.axhline(y=200, color='red', linestyle='--', linewidth=1.5, label='Succès (200)')
 
     ax.set_title(f"Distribution des scores finaux ({algo_name})", fontsize=13, pad=10)
@@ -186,7 +185,7 @@ def add_distribution_to_axis(ax, algo_name, env_name="LunarLander-v3"):
     ax.spines['right'].set_visible(False)
 
 def generate_full_dashboard():
-    """Crée la fenêtre globale et orchestre les TROIS graphiques."""
+    """Crée la fenêtre globale et orchestre les trois graphiques."""
     
     fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(20, 6))
     

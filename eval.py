@@ -3,9 +3,9 @@ from gymnasium.wrappers import RecordVideo
 import sys
 import torch
 import statistics
-import utils
-from dqn_agent import DQNAgent
-from ppo_agent import PPOAgent
+import utils.utils as utils
+from agents.dqn_agent import DQNAgent
+from agents.ppo_agent import PPOAgent
 
 if __name__ == "__main__":
     if len(sys.argv) < 3:

@@ -55,7 +55,7 @@ def run_evaluation():
                 print(f" Score détecté : {score}")
             else:
                 print(f" Impossible de trouver le score dans l'affichage pour la seed {seed}.")
-                print("Sortie brute de eval.py :\n", output)
+                print("Sortie de eval.py :\n", output)
                 
         except Exception as e:
             print(f"Erreur : {e}")
@@ -65,7 +65,7 @@ def run_evaluation():
     print("="*60)
     
     if not scores:
-        print("Aucun score n'a pu être récupéré. Vérifie ta Regex !")
+        print("Aucun score n'a pu être récupéré.")
         return
 
     mean_global = sum(scores) / len(scores)
@@ -101,7 +101,6 @@ def run_evaluation():
     print(f"Écart-type         : ±{stdev:.2f} points")
     print("-" * 60)
 
-    print("--- VALIDATION DU PROJET (Rapport Epitech) ---")
     print(f"Objectif : Mean score >= 200 over 100 episodes")
     print(f"Résultat officiel : {mean_global:.2f} ± {ci_95:.2f} (CI 95%)")
     print(f"Marge d'erreur    : ± {ci_percentage:.2f} %")
