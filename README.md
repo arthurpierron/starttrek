@@ -70,7 +70,59 @@ python3 scripts/train_seeds.py configs/DQN.yaml
 python3 scripts/eval_seeds.py DQN configs/DQN.yaml
 
 # Generate final dashboard / plots (automatically uses data from all seeds)
-python3 scripts/plot_dashboard.py
+python scripts/plot_dashboard.py
+```
+
+### 4. Configuration Examples
+
+The hyperparameters, environment settings, and seeds are managed via YAML files located in the `configs/` directory.
+
+**Example for DQN (`configs/DQN.yaml`):**
+
+```yaml
+env:
+  name: "LunarLander-v3"
+  max_episodes: 800
+
+algo:
+  name: "DQN"
+
+seeds:
+  env_seed: 4
+
+hypers_dqn:
+  epsilon_start: 1.0
+  epsilon_min: 0.01
+  epsilon_decay: 0.996
+  learning_rate: 0.00025
+  buffer_capacity: 100000 
+  batch_size: 128
+  gamma: 0.99
+  tau: 0.0005
+  hidden_size: 64
+```
+
+**Example for PPO (`configs/PPO.yaml`):**
+
+```yaml
+env:
+  name: "LunarLander-v3"
+  max_episodes: 3000
+
+algo:
+  name: "PPO"
+
+seeds:
+  env_seed: 4
+
+hypers_ppo:
+  learning_rate: 0.00015
+  gamma: 0.99
+  clip_epsilon: 0.15
+  update_timestep: 2000
+  hidden_size: 256
+  k_epochs: 10
+  batch_size: 128
 ```
 
 ## Acceptance Criteria Met
