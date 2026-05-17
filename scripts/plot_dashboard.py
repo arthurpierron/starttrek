@@ -13,7 +13,7 @@ def calculate_moving_average(data, window_size):
     return moving_averages
 
 def add_learning_curve_to_axis(ax, algo_name, env_name="LunarLander-v3", window=50):
-    """Génère la courbe d'apprentissage à gauche."""
+    """Génère la courbe d'apprentissage (Partie GAUCHE ou DROITE)."""
     seeds = [0, 1, 2, 3, 4]
     all_rewards = []
     
@@ -26,9 +26,7 @@ def add_learning_curve_to_axis(ax, algo_name, env_name="LunarLander-v3", window=
         with open(file_path, 'r', encoding='utf-8') as f:
             reader = csv.reader(f)
             header = next(reader)
-            reward_idx = 1
-            if 'Reward' in header:
-                reward_idx = header.index('Reward')
+            reward_idx = 1 if 'Reward' not in header else header.index('Reward')
                 
             for row in reader:
                 if len(row) > reward_idx:
@@ -36,32 +34,44 @@ def add_learning_curve_to_axis(ax, algo_name, env_name="LunarLander-v3", window=
                         rewards.append(float(row[reward_idx]))
                     except ValueError:
                         pass
-        
-        smoothed = calculate_moving_average(rewards, window)
-        all_rewards.append(smoothed)
+        if rewards: 
+            smoothed = calculate_moving_average(rewards, window)
+            all_rewards.append(smoothed)
 
     if not all_rewards:
         ax.text(0.5, 0.5, f"Aucune donnée pour {algo_name}", ha='center', va='center')
         return
-
-    min_length = min(len(r) for r in all_rewards)
-    episodes = list(range(min_length))
+    max_length = max(len(r) for r in all_rewards)
+    episodes = list(range(max_length))
     
-    mean_rewards = []
-    ci_95_upper = []
-    ci_95_lower = []
+    mean_rewards, ci_95_upper, ci_95_lower = [], [], []
 
-    for i in range(min_length):
-        values_at_step_i = [seed_data[i] for seed_data in all_rewards]
-        step_mean = sum(values_at_step_i) / len(values_at_step_i)
+    for i in range(max_length):
+        vals = [seed_data[i] for seed_data in all_rewards if i < len(seed_data)]
+        
+        step_mean = sum(vals) / len(vals)
         mean_rewards.append(step_mean)
-        
-        variance = sum((x - step_mean) ** 2 for x in values_at_step_i) / len(values_at_step_i)
-        std_dev = math.sqrt(variance)
-        
-        ci = 1.96 * (std_dev / math.sqrt(len(seeds)))
+        if len(vals) > 1:
+            variance = sum((x - step_mean) ** 2 for x in vals) / len(vals)
+            std_dev = math.sqrt(variance)
+            ci = 1.96 * (std_dev / math.sqrt(len(vals)))
+        else:
+            ci = 0.0
+            
         ci_95_upper.append(step_mean + ci)
         ci_95_lower.append(step_mean - ci)
+
+    ax.plot(episodes, mean_rewards, label='Moyenne', color='#1f77b4', linewidth=2)
+    ax.fill_between(episodes, ci_95_lower, ci_95_upper, color='#1f77b4', alpha=0.2, label='CI (95%)')
+    ax.axhline(y=200, color='red', linestyle='--', linewidth=1.5, label='Succès (200)')
+
+    ax.set_title(f"Apprentissage {algo_name}", fontsize=13, pad=10)
+    ax.set_xlabel("Épisodes", fontsize=11)
+    ax.set_ylabel(f"Score (Lissé sur {window})", fontsize=11)
+    ax.legend(loc='lower right', fontsize=9)
+    ax.grid(True, linestyle=':', alpha=0.7)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
 
     ax.plot(episodes, mean_rewards, label=f'Moyenne', color='#1f77b4', linewidth=2)
     ax.fill_between(episodes, ci_95_lower, ci_95_upper, color='#1f77b4', alpha=0.2, label='Confiance (95%)')
@@ -191,7 +201,7 @@ def generate_full_dashboard():
     
     add_learning_curve_to_axis(ax1, algo_name="PPO")
     add_ablation_study_to_axis(ax2)
-    add_distribution_to_axis(ax3, algo_name="PPO")
+    add_learning_curve_to_axis(ax3, algo_name="DQN")
     
     plt.tight_layout()
     os.makedirs("outputs/plots", exist_ok=True)
