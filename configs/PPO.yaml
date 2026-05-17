@@ -1,0 +1,18 @@
+env:
+  name: "LunarLander-v3"
+  max_episodes: 3000
+
+algo:
+  name: "PPO"
+
+seeds:
+  env_seed: 4
+
+hypers_ppo:
+  learning_rate: 0.00015
+  gamma: 0.99
+  clip_epsilon: 0.15
+  update_timestep: 2000
+  hidden_size: 256
+  k_epochs: 10
+  batch_size: 128
