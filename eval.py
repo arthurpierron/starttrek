@@ -6,6 +6,7 @@ import statistics
 import utils.utils as utils
 from agents.dqn_agent import DQNAgent
 from agents.ppo_agent import PPOAgent
+import re
 
 if __name__ == "__main__":
     if len(sys.argv) < 3:
@@ -21,7 +22,11 @@ if __name__ == "__main__":
     num_eval_episodes = 100
     env_seed = config['seeds']['env_seed']
     nom_algo = config['algo']['name']
-    seed_val = config['seeds']['env_seed']
+    match_seed = re.search(r'_s(\d+)\.pth$', model_path)
+    if match_seed:
+        seed_val = int(match_seed.group(1))
+    else:
+        seed_val = config['seeds']['env_seed']
     
     fichier_log = f"outputs/logs/eval_{nom_algo}_{env_name}_s{seed_val}.csv"
     utils.init_csv(fichier_log)

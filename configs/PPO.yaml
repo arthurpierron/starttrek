@@ -6,7 +6,7 @@ algo:
   name: "PPO"
 
 seeds:
-  env_seed: 4
+  env_seed: 0
 
 hypers_ppo:
   learning_rate: 0.00015
